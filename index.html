@@ -1,0 +1,102 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>掛號條碼掃描</title>
+  <script src="https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #edf6f1;
+      color: #24352d;
+      padding: 24px 16px;
+      text-align: center;
+    }
+    .panel {
+      max-width: 440px;
+      margin: 30px auto;
+      padding: 24px 18px;
+      background: white;
+      border-radius: 18px;
+    }
+    h2 { color: #287b5b; }
+    video {
+      width: 100%;
+      border-radius: 12px;
+      background: #222;
+      margin-top: 16px;
+    }
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 14px;
+      border: 0;
+      border-radius: 10px;
+      background: #287b5b;
+      color: white;
+      font-size: 17px;
+    }
+    #status { margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <h2>📮 掛號條碼掃描</h2>
+    <p>請將掛號信件條碼對準鏡頭</p>
+    <video id="video" autoplay muted playsinline></video>
+    <button id="start">開始掃描</button>
+    <p id="status">等待啟動相機</p>
+  </div>
+
+  <script>
+    let controls = null;
+    const video = document.getElementById('video');
+    const status = document.getElementById('status');
+    const start = document.getElementById('start');
+
+    start.onclick = async function () {
+      start.disabled = true;
+      status.textContent = '正在開啟相機……';
+
+      try {
+        const reader = new ZXingBrowser.BrowserMultiFormatReader();
+
+        controls = await reader.decodeFromConstraints(
+          {
+            audio: false,
+            video: { facingMode: { ideal: 'environment' } }
+          },
+          video,
+          (result) => {
+            if (result) {
+              const tracking = result.getText();
+              status.textContent = '掃描成功：' + tracking;
+
+              if (controls) controls.stop();
+
+              if (window.opener && !window.opener.closed) {
+                window.opener.postMessage({
+                  type: 'MAIL_BARCODE_SCANNED',
+                  tracking: tracking
+                }, '*');
+                status.textContent = '已傳回收件系統，請返回原頁面。';
+                setTimeout(() => window.close(), 800);
+              } else {
+                status.textContent = '掃描成功，號碼：' + tracking +
+                  '。請複製號碼回到收件系統。';
+              }
+            }
+          }
+        );
+
+        status.textContent = '相機已開啟，請對準條碼。';
+      } catch (err) {
+        status.textContent = '相機無法啟動：' + (err.message || err);
+        start.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
